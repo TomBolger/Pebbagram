@@ -1,4 +1,5 @@
 var cache = require('./cache');
+var t = require('../i18n').t;
 
 var clientPromise = null;
 var currentClient = null;
@@ -10,6 +11,8 @@ var AUTH_DC = {
   id: 1,
   host: 'pluto.web.telegram.org'
 };
+var INVALID_SESSION_STRING =
+  'Invalid or expired StringSession. Generate a new one on your PC and paste it into Pebblegram settings.';
 var statusHandler = function() {};
 var qrHandler = function() {};
 
@@ -55,7 +58,7 @@ function missingCredentials(config, creds) {
   if (!config.apiId || !config.apiHash) {
     return 'Enter your Telegram API ID and API hash in Pebblegram settings.';
   }
-  if (creds.loginMethod !== 'qr' && !creds.phone) {
+  if (creds.loginMethod !== 'qr' && !creds.phone && !creds.sessionString) {
     return 'Enter phone in settings.';
   }
   return '';
@@ -132,6 +135,20 @@ function isFatalSessionError(err) {
          code === 'USER_DEACTIVATED_BAN';
 }
 
+function isSessionStringFailure(err) {
+  var code = telegramErrorCode(err);
+  var text = String(err && err.message || err || '');
+  return isFatalSessionError(err) ||
+         code === 'AUTH_KEY_INVALID' ||
+         code === 'AUTH_KEY_PERM_EMPTY' ||
+         code === 'SESSION_EXPIRED' ||
+         /not a valid string|StringSession/i.test(text);
+}
+
+function invalidSessionStringError() {
+  return new Error(t(INVALID_SESSION_STRING));
+}
+
 function timeout(promise, message, timeoutMs) {
   var timer = null;
   var duration = timeoutMs || AUTH_TIMEOUT_MS;
@@ -189,6 +206,7 @@ function ensureConnected(client) {
 
 function createClient(gram, config, sessionString) {
   return new gram.TelegramClient(new gram.StringSession(sessionString || ''), config.apiId, config.apiHash, {
+    autoReconnect: true,
     connectionRetries: 5,
     requestRetries: 2,
     reconnectRetries: 8,
@@ -345,6 +363,69 @@ function requestCode(gram, config, creds) {
     }
     throw err;
   });
+}
+
+function checkSessionAuthorization(client) {
+  if (typeof client.getMe === 'function') {
+    return Promise.resolve(client.getMe()).then(function() {
+      return true;
+    });
+  }
+  return Promise.resolve(client.checkAuthorization()).then(function(authorized) {
+    if (!authorized) {
+      throw new Error('AUTH_KEY_UNREGISTERED');
+    }
+    return true;
+  });
+}
+
+// Alternative to the phone code / QR flows: the user pastes a Telegram
+// StringSession generated on a PC (tools/print-session.js). The session string
+// carries its own data center and auth key, so nothing is requested from
+// Telegram's login endpoints; we only connect and verify that it still works.
+function signInWithSessionString(gram, config, creds) {
+  var generation = ++qrGeneration;
+  var client;
+  reportQr(null);
+  try {
+    client = createClient(gram, config, creds.sessionString);
+  } catch (err) {
+    cache.set('sessionString', '');
+    return Promise.reject(invalidSessionStringError());
+  }
+  return timeout(
+    Promise.resolve().then(function() {
+      reportStatus(t('Checking session...'));
+      return client.connect();
+    }).then(function() {
+      return checkSessionAuthorization(client);
+    }).then(function() {
+      if (!loginStillCurrent(generation)) {
+        return closeClient(client).then(function() {
+          throw supersededLogin();
+        });
+      }
+      var saved = client.session && typeof client.session.save === 'function' ?
+                  client.session.save() : '';
+      if (saved) {
+        cache.setSession(saved);
+      }
+      currentClient = client;
+      return client;
+    }).catch(function(err) {
+      return closeClient(client).then(function() {
+        if (!loginStillCurrent(generation)) {
+          throw supersededLogin();
+        }
+        if (isSessionStringFailure(err)) {
+          cache.set('sessionString', '');
+          throw invalidSessionStringError();
+        }
+        throw new Error(authErrorMessage(err));
+      });
+    }),
+    t('Telegram session check timed out.')
+  );
 }
 
 function signInWithCode(gram, config, creds) {
@@ -714,9 +795,19 @@ function authState() {
     hasApiHash: !!creds.apiHash,
     phone: creds.phone || '',
     hasSession: !!creds.session,
+    hasSessionString: !!creds.sessionString,
     authStage: creds.authStage || '',
     loginMethod: creds.loginMethod || ''
   };
+}
+
+// Drops the in-memory client without touching the saved settings. Used after a
+// new StringSession is pasted so the next getClient() imports it.
+function restart() {
+  var client = currentClient;
+  currentClient = null;
+  clientPromise = null;
+  return closeClient(client);
 }
 
 function reset() {
@@ -767,6 +858,14 @@ function getClient() {
     var missing = missingCredentials(config, creds);
     if (missing) {
       fail(new Error(missing));
+      return;
+    }
+
+    if (creds.sessionString) {
+      signInWithSessionString(gram, config, creds).then(function(client) {
+        currentClient = client;
+        resolve(client);
+      }).catch(fail);
       return;
     }
 
@@ -838,6 +937,7 @@ module.exports = {
   authState: authState,
   beginQrLogin: beginQrLogin,
   getClient: getClient,
+  restart: restart,
   reset: reset,
   setQrHandler: setQrHandler,
   setStatusHandler: setStatusHandler,

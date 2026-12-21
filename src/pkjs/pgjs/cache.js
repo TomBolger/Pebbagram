@@ -26,6 +26,7 @@ function clearSession() {
   localStorage.removeItem(PREFIX + 'password');
   localStorage.removeItem(PREFIX + 'phoneCodeHash');
   localStorage.removeItem(PREFIX + 'pendingSession');
+  localStorage.removeItem(PREFIX + 'sessionString');
 }
 
 function credentials() {
@@ -37,6 +38,7 @@ function credentials() {
     password: get('password', ''),
     phoneCodeHash: get('phoneCodeHash', ''),
     pendingSession: get('pendingSession', ''),
+    sessionString: get('sessionString', ''),
     session: get('session', '') || get('sessionBackup', ''),
     authStage: get('authStage', ''),
     loginMethod: get('loginMethod', '')
@@ -65,6 +67,19 @@ function saveSettings(data) {
       clearSession();
     }
     set('phone', String(data.phone).trim());
+  }
+  if (data.sessionString !== undefined) {
+    // A StringSession typed into the settings page is the one-shot bootstrap
+    // for the next connection; whitespace from copying is harmless.
+    var nextSessionString = String(data.sessionString || '').replace(/\s+/g, '');
+    if (nextSessionString && nextSessionString !== get('sessionString', '')) {
+      clearSession();
+      set('sessionString', nextSessionString);
+      clearCodeRequest();
+      set('loginMethod', '');
+    } else {
+      set('sessionString', nextSessionString);
+    }
   }
   if (data.code !== undefined) {
     set('code', String(data.code).trim());
@@ -118,6 +133,7 @@ function setSession(session) {
   set('session', session);
   set('sessionBackup', session);
   set('authStage', 'complete');
+  localStorage.removeItem(PREFIX + 'sessionString');
   localStorage.removeItem(PREFIX + 'loginMethod');
   localStorage.removeItem(PREFIX + 'code');
   localStorage.removeItem(PREFIX + 'password');

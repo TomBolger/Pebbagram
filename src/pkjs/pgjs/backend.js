@@ -29,6 +29,7 @@ function create(options) {
         '&hasApiHash=' + encodeURIComponent(state.hasApiHash ? '1' : '0') +
         '&phone=' + encodeURIComponent(state.phone) +
         '&hasSession=' + encodeURIComponent(state.hasSession ? '1' : '0') +
+        '&hasSessionString=' + encodeURIComponent(state.hasSessionString ? '1' : '0') +
         '&authStage=' + encodeURIComponent(state.authStage || '') +
         '&loginMethod=' + encodeURIComponent(state.loginMethod || '') +
         '&cannedReplies=' + encodeURIComponent(options.cannedReplies());
@@ -44,8 +45,10 @@ function create(options) {
         var state = auth.authState();
         var submittingCode = !!(data.code && String(data.code).trim());
         var submittingPassword = data.password !== undefined && String(data.password) !== '';
+        var submittingSession = !!(data.sessionString && String(data.sessionString).trim());
         var abandonQr = state.loginMethod === 'qr' && !state.hasSession &&
           data.loginMethod !== 'qr' && !submittingCode && !submittingPassword &&
+          !submittingSession &&
           !!(data.phone && String(data.phone).trim());
         auth.saveSettings(data);
         // Saving the code page with no code means "send me a new one".
@@ -55,6 +58,8 @@ function create(options) {
         }
         if (data.resetSession || data.loginMethod === 'qr' || abandonQr) {
           auth.reset();
+        } else if (submittingSession) {
+          auth.restart();
         }
       }
     },

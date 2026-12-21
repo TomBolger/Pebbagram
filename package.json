@@ -8,7 +8,8 @@
   ],
   "scripts": {
     "build:pgjs-gramjs": "node tools/build-pgjs-gramjs.mjs",
-    "build:emoji": "node tools/build-emoji-data.mjs"
+    "build:emoji": "node tools/build-emoji-data.mjs",
+    "print-session": "node tools/print-session.js"
   },
   "pebble": {
     "displayName": "Pebblegram",
@@ -136,6 +137,11 @@
             "emery",
             "gabbro"
           ]
+        },
+        {
+          "type": "raw",
+          "name": "I18N_RU",
+          "file": "data/i18n_ru.bin"
         }
       ]
     }

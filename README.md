@@ -132,7 +132,16 @@ Thanks to @SimonIlic (#8) and @twodotwill (#9) for tracking down the login bugs.
 
 If Telegram says the login code was sent to another app, it never arrives in the official Telegram client. Use QR login instead: in settings tap **Log in with QR code**, including on the code screen, or press Select on the watch when it says **Select: QR login**. The watch shows a QR code. On your phone open Telegram, then Settings → Devices → Link Desktop Device, and scan the watch. The code refreshes about every 30 seconds. Two-step verification still uses the password field in settings.
 
-The phone opens the published settings page at `https://tombolger.github.io/Pebblegram/pgjs/config.html`. The QR button is in `src/pkjs/config.html` and shows up there after that page is republished. Select on the watch starts QR login with the page that is already published.
+If a login code request times out or never arrives, there is a third way that does not depend on Telegram sending anything to Pebblegram: generate a GramJS `StringSession` on a PC and paste it into **GramJS Session String** in settings. Phone number, login code and two-step password can stay empty; the API ID and API hash must be the same ones the session was created with. To generate it:
+
+```sh
+npm install telegram
+node tools/print-session.js
+```
+
+Log in on the PC by QR code (recommended) or with a phone number and code; the script prints the session string and writes it to `pebblegram-session.txt`. Treat it like a password — it grants full access to the Telegram account — and delete the file after pasting it into Pebblegram. The phone then connects with that session and remembers it across restarts.
+
+The phone opens the published settings page at `https://tombolger.github.io/Pebblegram/pgjs/config.html`. The QR button and the GramJS Session String field are in `src/pkjs/config.html` and show up there after that page is republished. Select on the watch starts QR login with the page that is already published.
 
 Create Telegram API credentials at [my.telegram.org/apps](https://my.telegram.org/apps).
 
