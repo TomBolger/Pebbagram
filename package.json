@@ -136,6 +136,11 @@
             "emery",
             "gabbro"
           ]
+        },
+        {
+          "type": "raw",
+          "name": "I18N_RU",
+          "file": "data/i18n_ru.bin"
         }
       ]
     }

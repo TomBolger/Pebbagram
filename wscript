@@ -26,14 +26,17 @@ def configure(ctx):
     # binary means more heap for photos, especially on 64 KB watches. The
     # optimisations switched off make the code bigger; with the pebble-keyboard
     # package linked in, Emery and Gabbro need the savings to stay under 64 KB.
+    # -Oz goes further than -Os on the ARM GCC 14 toolchain; the extra code size
+    # reduction is what leaves room for the Russian string table.
     size_flags = ['-fno-reorder-blocks', '-fno-optimize-sibling-calls', '-fno-caller-saves',
-                  '-fno-tree-dominator-opts', '-fno-partial-inlining']
+                  '-fno-tree-dominator-opts', '-fno-partial-inlining',
+                  '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-fno-ident']
     for platform in ctx.env.TARGET_PLATFORMS:
         env = ctx.all_envs[platform]
-        env.append_value('CFLAGS', ['-flto'] + size_flags)
+        env.append_value('CFLAGS', ['-flto', '-Oz'] + size_flags)
         # Keep the app header symbol: LTO would otherwise drop it and the app
         # would not install.
-        env.append_value('LINKFLAGS', ['-flto', '-flto-partition=one', '-Os', '-Wl,-u,__pbl_app_info'])
+        env.append_value('LINKFLAGS', ['-flto', '-flto-partition=one', '-Oz', '-Wl,-u,__pbl_app_info'])
 
 
 @feature('js')
