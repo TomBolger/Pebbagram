@@ -154,5 +154,10 @@
     "Show profile photos": "Показывать фото профиля",
     "Big emoji messages": "Крупные эмодзи",
     "Save": "Сохранить"
+  },
+  "phone": {
+    "Invalid or expired StringSession. Generate a new one on your PC and paste it into Pebblegram settings.": "StringSession недействительна или истекла. Создайте новую на ПК и вставьте её в настройках Pebblegram.",
+    "Checking session...": "Проверка сессии...",
+    "Telegram session check timed out.": "Проверка сессии Telegram не ответила вовремя."
   }
 }
